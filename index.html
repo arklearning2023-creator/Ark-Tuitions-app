@@ -21,6 +21,21 @@
     --white:#FFFDF8;
     --shadow: 0 1px 0 rgba(30,42,56,0.06);
   }
+  
+  html.dark-mode {
+    --ink:#F6F3EA;
+    --paper:#1E2A38;
+    --paper-line:#3A4A5C;
+    --margin-red:#E8998F;
+    --gold:#E8C070;
+    --teal:#4DB88D;
+    --teal-soft:#1F3D36;
+    --gold-soft:#4A3D1F;
+    --red-soft:#5C2620;
+    --ink-soft:#A8B4C0;
+    --white:#0F1419;
+    --shadow: 0 1px 0 rgba(255,253,248,0.06);
+  }
   *{box-sizing:border-box;}
   body{
     margin:0;
@@ -51,6 +66,11 @@
     background:none; border:none; color:var(--margin-red); font-family:'IBM Plex Mono',monospace;
     font-size:11px; cursor:pointer; text-decoration:underline; padding:0; margin-left:8px;
   }
+  .dark-mode-toggle{
+    background:none; border:none; cursor:pointer; font-size:16px; padding:0;
+    transition: transform 0.2s ease;
+  }
+  .dark-mode-toggle:hover{ transform: scale(1.1); }
 
   /* ---------- Role picker ---------- */
   .role-screen{ padding:40px 4px; }
@@ -236,6 +256,49 @@
     color: var(--teal);
     transform: translateX(2px);
   }
+
+  /* ---------- Bible verse card ---------- */
+  .bible-verse-card {
+    background: linear-gradient(135deg, var(--teal-soft), var(--gold-soft));
+    border: 1px solid var(--paper-line);
+    border-left: 4px solid var(--teal);
+    padding: 24px;
+    margin: 32px auto 0;
+    max-width: 520px;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(31, 111, 92, 0.1);
+    animation: slideInUp 0.5s ease-out;
+  }
+  .bible-verse-card .verse-text {
+    font-family: 'Lora', serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ink);
+    margin: 0 0 12px;
+    font-style: italic;
+  }
+  .bible-verse-card .verse-ref {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .verse-refresh-btn {
+    background: none;
+    border: none;
+    color: var(--teal);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    text-decoration: underline;
+    margin-top: 12px;
+    padding: 0;
+    transition: color 0.2s ease;
+  }
+  .verse-refresh-btn:hover {
+    color: var(--ink);
+  }
 </style>
 </head>
 <body>
@@ -261,6 +324,26 @@ function debounce(fn, delay){
     clearTimeout(timeout);
     timeout = setTimeout(()=> fn(...args), delay);
   };
+}
+
+/* ============ BIBLE VERSES FOR TEACHERS ============ */
+const BIBLE_VERSES = [
+  { text: "The fear of the Lord is the beginning of wisdom.", ref: "Proverbs 9:10" },
+  { text: "Commit to the Lord whatever you do, and your plans will succeed.", ref: "Proverbs 16:3" },
+  { text: "Blessed are those who have learned to acclaim you, who walk in the light of your presence, Lord.", ref: "Psalm 89:15" },
+  { text: "She sets about her work vigorously; her arms are strong for her tasks.", ref: "Proverbs 31:17" },
+  { text: "Teach us to number our days, that we may gain a heart of wisdom.", ref: "Psalm 90:12" },
+  { text: "Whatever you do, work at it with all your heart, as working for the Lord, not for human masters.", ref: "Colossians 3:23" },
+  { text: "I can do all this through him who gives me strength.", ref: "Philippians 4:13" },
+  { text: "Trust in the Lord with all your heart and lean not on your own understanding.", ref: "Proverbs 3:5" },
+  { text: "The Lord is my light and my salvation—whom shall I fear?", ref: "Psalm 27:1" },
+  { text: "For the Lord your God is with you wherever you go.", ref: "Joshua 1:9" },
+  { text: "Come to me, all you who are weary and burdened, and I will give you rest.", ref: "Matthew 11:28" },
+  { text: "Be joyful always; pray continually; give thanks in all circumstances.", ref: "1 Thessalonians 5:16-18" },
+];
+
+function getRandomVerse(){
+  return BIBLE_VERSES[Math.floor(Math.random() * BIBLE_VERSES.length)];
 }
 
 /* ============ DATA ============ */
@@ -395,8 +478,25 @@ function renderRoleScreen(){
           </div>
         </button>
       </div>
+      <div class="bible-verse-card" id="bible-verse-card"></div>
     </div>
   `;
+  
+  // Render random Bible verse for teachers' encouragement
+  function renderBibleVerse(){
+    const verse = getRandomVerse();
+    const card = $('#bible-verse-card');
+    if(card){
+      card.innerHTML = `
+        <div class="verse-text">"${verse.text}"</div>
+        <div class="verse-ref">— ${verse.ref}</div>
+        <button class="verse-refresh-btn" id="refresh-verse">Get another verse</button>
+      `;
+      $('#refresh-verse').addEventListener('click', renderBibleVerse);
+    }
+  }
+  renderBibleVerse();
+  
   $('#teacher-pick').addEventListener('click', e=>e.stopPropagation());
   $('#teacher-pick').addEventListener('change', e=>{
     const id = e.target.value;
@@ -427,6 +527,7 @@ function renderShell(){
     <header class="top">
       <div class="brand"><h1>Lesson Register</h1></div>
       <div class="who">
+        <button class="dark-mode-toggle" id="dark-mode-toggle" title="Toggle dark mode">🌙</button>
         ${teacher ? `Signed in as <strong>${teacher.name}</strong>` : `Signed in as <strong>Head of Department</strong>`}
         <button id="switch-role">switch</button>
       </div>
@@ -436,6 +537,10 @@ function renderShell(){
     <div id="content"></div>
   `;
   $('#switch-role').addEventListener('click', ()=>{ state.role=null; state.teacherId=null; render(); });
+  $('#dark-mode-toggle').addEventListener('click', ()=>{ 
+    document.documentElement.classList.toggle('dark-mode');
+    localStorage.setItem('darkMode', document.documentElement.classList.contains('dark-mode'));
+  });
 
   const tabs = state.role==='teacher'
     ? [ ['log','Log today'], ['mine','My entries'] ]
@@ -720,7 +825,7 @@ function renderFooter(){
     : '';
   footer.innerHTML = `
     <footer>
-      <p>&copy; 2025 Ark Tuitions. All rights reserved.</p>
+      <p>&copy; 2026 Ark Tuitions. All rights reserved.</p>
       ${sheetsLink}
     </footer>
   `;
@@ -851,6 +956,11 @@ function bindHodSettings(){
     toast('Subject removed.');
     render();
   }));
+}
+
+/* Initialize dark mode preference */
+if (localStorage.getItem('darkMode') === 'true') {
+  document.documentElement.classList.add('dark-mode');
 }
 
 render();
