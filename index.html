@@ -32,7 +32,8 @@
   ::selection{ background:var(--gold-soft); }
 
   /* ---------- App shell ---------- */
-  #app{ max-width:1080px; margin:0 auto; padding:0 20px 60px; }
+  #app{ max-width:1080px; margin:0 auto; padding:0 20px 20px; }
+  #app-footer { max-width:1080px; margin:0 auto; padding:0 20px 60px; }
 
   header.top{
     display:flex; align-items:baseline; justify-content:space-between;
@@ -163,10 +164,83 @@
     font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft); background:var(--teal-soft);
     border-left:3px solid var(--teal); padding:8px 12px; margin-bottom:18px;
   }
+
+  /* ---------- ANIMATIONS ---------- */
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes slideInUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideInDown {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideInLeft {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  
+  /* Apply animations to key elements */
+  header.top { animation: slideInDown 0.4s ease-out; }
+  .role-screen { animation: fadeIn 0.5s ease-out; }
+  .role-card { animation: slideInUp 0.4s ease-out; transition: all 0.3s ease; }
+  .panel { animation: slideInUp 0.4s ease-out; transition: all 0.3s ease; }
+  .entry { animation: slideInLeft 0.3s ease-out; transition: all 0.2s ease; }
+  .tab { transition: all 0.2s ease; }
+  .btn { transition: all 0.2s ease; }
+  input[type=date], input[type=text], select, textarea { transition: all 0.2s ease; }
+  
+  /* Smooth hover effects */
+  .role-card { transform: translateY(0); }
+  .role-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(30,42,56,0.12); }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .entry-actions button { transition: all 0.2s ease; }
+  .entry-actions button:hover { transform: translateX(2px); }
+
+  /* Footer styles */
+  footer {
+    border-top: 1px solid var(--paper-line);
+    padding: 28px 4px;
+    margin-top: 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    animation: slideInUp 0.5s ease-out 0.3s both;
+  }
+  footer p {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    margin: 0;
+  }
+  footer a {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--teal);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+    padding: 8px 12px;
+    border-radius: 2px;
+  }
+  footer a:hover {
+    background: var(--teal-soft);
+    color: var(--teal);
+    transform: translateX(2px);
+  }
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="app-footer"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -614,7 +688,21 @@ function bindHodOverview(){
     btn.addEventListener('click', async ()=>{
       btn.disabled = true; btn.textContent = 'Refreshing…';
       await loadAll();
-      render();
+/* ============ FOOTER ============ */
+function renderFooter(){
+  const footer = $('#app-footer');
+  footer.innerHTML = `
+    <footer>
+      <p>&copy; 2025 Ark Tuitions. All rights reserved.</p>
+      <a href="https://docs.google.com/spreadsheets/d/1VoxMAQe_gqoCYoFzHZbK93Iktg3_X4m3a1l8NrthzCw/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer">
+        📊 View Data Sheet
+      </a>
+    </footer>
+  `;
+}
+
+render();
+renderFooter();
     });
   }
 }
