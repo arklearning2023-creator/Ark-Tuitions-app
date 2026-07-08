@@ -219,7 +219,7 @@ function inCurrentWeek(dateStr){
 /* ============ STORAGE (Google Sheet backend) ============ */
 async function loadEntries(){
   try{
-    const res = await fetch(API_URL, { method:'GET' });
+    const res = await fetch(API_URL + '?t=' + Date.now(), { method:'GET', cache:'no-store' });
     if(!res.ok) throw new Error('bad response');
     state.entries = await res.json();
   }catch(e){
@@ -229,7 +229,7 @@ async function loadEntries(){
 }
 async function loadConfig(){
   try{
-    const res = await fetch(API_URL + '?resource=config', { method:'GET' });
+    const res = await fetch(API_URL + '?resource=config&t=' + Date.now(), { method:'GET', cache:'no-store' });
     if(!res.ok) throw new Error('bad response');
     const cfg = await res.json();
     state.teachers = cfg.teachers || [];
@@ -347,12 +347,17 @@ function renderShell(){
   $('#switch-role').addEventListener('click', ()=>{ state.role=null; state.teacherId=null; render(); });
 
   const tabs = state.role==='teacher'
-    ? [ ['log','Log today'], ['mine','My entries'], ['week','My week'] ]
-    : [ ['overview','Overview'], ['browse','Browse all entries'], ['settings','Settings'] ];
+    ? [ ['log','Log today'], ['mine','My entries'] ]
+    : [ ['overview','Overview'], ['settings','Settings'] ];
 
   const tabNav = $('#tabs');
+  tabNav.style.display = '';
   tabNav.innerHTML = tabs.map(([id,label])=>`<button class="tab ${state.tab===id?'active':''}" data-tab="${id}">${label}</button>`).join('');
-  tabNav.querySelectorAll('.tab').forEach(b=>b.addEventListener('click', ()=>{ state.tab=b.dataset.tab; state.editingId=null; render(); }));
+  tabNav.querySelectorAll('.tab').forEach(b=>b.addEventListener('click', async ()=>{
+    state.tab=b.dataset.tab; state.editingId=null;
+    await loadAll();
+    render();
+  }));
 
   if(state.role==='teacher') renderTeacher(teacher);
   else renderHod();
@@ -361,12 +366,24 @@ function renderShell(){
 /* ============ TEACHER VIEW ============ */
 function renderTeacher(teacher){
   const content = $('#content');
-  if(state.tab==='log'){ content.innerHTML = teacherLogForm(teacher); bindLogForm(teacher); }
-  else if(state.tab==='mine'){ content.innerHTML = teacherEntryList(teacher, state.entries.filter(e=>String(e.teacherId)===String(teacher.id))); bindEntryActions(teacher); }
-  else if(state.tab==='week'){
-    const weekEntries = state.entries.filter(e=>String(e.teacherId)===String(teacher.id) && inCurrentWeek(e.date));
-    content.innerHTML = teacherWeekView(teacher, weekEntries);
+  try{
+    if(state.tab==='log'){ content.innerHTML = teacherLogForm(teacher); bindLogForm(teacher); }
+    else if(state.tab==='mine'){ content.innerHTML = teacherEntryList(teacher, state.entries.filter(e=>String(e.teacherId)===String(teacher.id))); bindEntryActions(teacher); }
+    else if(state.tab==='week'){
+      const weekEntries = state.entries.filter(e=>String(e.teacherId)===String(teacher.id) && inCurrentWeek(e.date));
+      content.innerHTML = teacherWeekView(teacher, weekEntries);
+    }
+  }catch(err){
+    content.innerHTML = errorPanel(err);
   }
+}
+
+function errorPanel(err){
+  return `<div class="panel"><div class="panel-inner">
+    <h3>Something went wrong showing this screen</h3>
+    <p style="font-size:13px; color:var(--ink-soft);">Please try switching tabs again or reloading the page. If this keeps happening, share this message:</p>
+    <div style="font-family:'IBM Plex Mono',monospace; font-size:12px; background:var(--paper); padding:10px; border:1px solid var(--paper-line); word-break:break-word;">${escapeHtml(String(err && err.message || err))}</div>
+  </div></div>`;
 }
 
 function subjectOptions(teacher, level){
@@ -534,58 +551,72 @@ function teacherWeekView(teacher, weekEntries){
 </script>
 <script>
 /* Extend rendering with HOD view + helpers */
-function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeHtml(s){ const str = (s===null || s===undefined) ? '' : String(s); return str.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function escapeAttr(s){ return escapeHtml(s); }
 
 function renderHod(){
   const content = $('#content');
-  if(state.tab==='overview'){ content.innerHTML = hodOverview(); bindHodOverview(); }
-  else if(state.tab==='browse'){ content.innerHTML = hodBrowse(); bindHodBrowse(); }
-  else { content.innerHTML = hodSettings(); bindHodSettings(); }
+  try{
+    if(state.tab==='overview'){ content.innerHTML = hodOverview(); bindHodOverview(); }
+    else if(state.tab==='browse'){ content.innerHTML = hodBrowse(); bindHodBrowse(); }
+    else { content.innerHTML = hodSettings(); bindHodSettings(); }
+  }catch(err){
+    content.innerHTML = errorPanel(err);
+  }
 }
 
 function hodOverview(){
   const weekEntries = state.entries.filter(e=>inCurrentWeek(e.date));
   const rows = state.teachers.map(t=>{
     const count = weekEntries.filter(e=>String(e.teacherId)===String(t.id)).length;
-    const totalSubjects = new Set(Object.values(t.subjects).flat()).size;
-    return { t, count, totalSubjects };
+    return { t, count };
   });
   const submitted = rows.filter(r=>r.count>0).length;
   const mon = startOfWeek(new Date());
   const sun = new Date(mon); sun.setDate(mon.getDate()+6);
   const range = `${mon.toDateString().slice(4,10)} – ${sun.toDateString().slice(4,10)}`;
+  const syncTime = new Date().toLocaleTimeString();
 
   return `
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft);">Last synced ${syncTime} · ${state.entries.length} total entries loaded</div>
+      <button class="btn secondary" id="refresh-overview">Refresh now</button>
+    </div>
     <div class="stat-grid">
-      <div class="stat-card ${submitted===state.teachers.length?'ok':'warn'}"><div class="n">${submitted}/${state.teachers.length}</div><div class="l">teachers logged this week</div></div>
+      <div class="stat-card ${state.teachers.length && submitted===state.teachers.length?'ok':'warn'}"><div class="n">${submitted}/${state.teachers.length}</div><div class="l">teachers logged this week</div></div>
       <div class="stat-card"><div class="n">${weekEntries.length}</div><div class="l">lessons this week</div></div>
       <div class="stat-card"><div class="n">${state.entries.length}</div><div class="l">total entries on record</div></div>
     </div>
     <div class="panel"><div class="panel-inner">
       <h3>This week's roster — ${range}</h3>
+      ${state.teachers.length===0 ? `<div class="empty">No teachers found — check the Config tab in your Google Sheet.</div>` : `
       <table class="roster">
-        <thead><tr><th>Sl no</th><th>Teacher</th><th>Lessons logged</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Sl no</th><th>Teacher</th><th>Lessons logged</th><th>Status</th></tr></thead>
         <tbody>
           ${rows.map((r,i)=>`
             <tr>
               <td>${i+1}</td>
-              <td><strong>${r.t.name}</strong></td>
+              <td><strong>${escapeHtml(r.t.name)}</strong></td>
               <td>${r.count}</td>
               <td>${r.count>0 ? `<span class="status-dot ok"></span>Submitted` : `<span class="status-dot warn"></span>Pending`}</td>
-              <td><button class="btn secondary" data-view-teacher="${r.t.id}" style="padding:4px 10px; font-size:10px;">View</button></td>
             </tr>
           `).join('')}
         </tbody>
       </table>
+      `}
     </div></div>
   `;
 }
 
 function bindHodOverview(){
-  document.querySelectorAll('[data-view-teacher]').forEach(b=>b.addEventListener('click', ()=>{
-    state.tab='browse'; state.filters.teacher = b.dataset.viewTeacher; render();
-  }));
+  const btn = $('#refresh-overview');
+  if(btn){
+    btn.addEventListener('click', async ()=>{
+      btn.disabled = true; btn.textContent = 'Refreshing…';
+      await loadAll();
+      render();
+    });
+  }
 }
 
 function hodBrowse(){
@@ -601,7 +632,7 @@ function hodBrowse(){
       <div class="filters">
         <select id="filt-teacher">
           <option value="all">All teachers</option>
-          ${state.teachers.map(t=>`<option value="${t.id}" ${String(teacher.id)===String(t.id)?'selected':''}>${t.name}</option>`).join('')}
+          ${state.teachers.map(t=>`<option value="${t.id}" ${String(teacher)===String(t.id)?'selected':''}>${t.name}</option>`).join('')}
         </select>
         <select id="filt-level">
           <option value="all">All levels</option>
