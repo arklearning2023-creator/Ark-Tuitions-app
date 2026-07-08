@@ -346,8 +346,9 @@ async function render(){
     app.innerHTML = `<div class="empty" style="padding:80px 0;">Loading register…</div>`;
     await loadAll();
   }
-  if(!state.role){ renderRoleScreen(); return; }
+  if(!state.role){ renderRoleScreen(); renderFooter(); return; }
   renderShell();
+  renderFooter();
 }
 
 /* ============ ROLE SCREEN ============ */
@@ -691,18 +692,20 @@ function bindHodOverview(){
 /* ============ FOOTER ============ */
 function renderFooter(){
   const footer = $('#app-footer');
+  const sheetsLink = state.role === 'hod' 
+    ? `<a href="https://docs.google.com/spreadsheets/d/1VoxMAQe_gqoCYoFzHZbK93Iktg3_X4m3a1l8NrthzCw/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer">
+        📊 View Data Sheet
+      </a>`
+    : '';
   footer.innerHTML = `
     <footer>
       <p>&copy; 2025 Ark Tuitions. All rights reserved.</p>
-      <a href="https://docs.google.com/spreadsheets/d/1VoxMAQe_gqoCYoFzHZbK93Iktg3_X4m3a1l8NrthzCw/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer">
-        📊 View Data Sheet
-      </a>
+      ${sheetsLink}
     </footer>
   `;
 }
 
 render();
-renderFooter();
     });
   }
 }
