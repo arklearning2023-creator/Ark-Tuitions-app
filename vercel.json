@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "public": true,
+  "projectSettings": {
+    "buildCommand": null,
+    "outputDirectory": ".",
+    "devCommand": null
+  }
+}
