@@ -247,6 +247,22 @@
 /* ============ CONFIG ============ */
 const API_URL = "https://script.google.com/macros/s/AKfycbzGZPx2wDLBYogNNwd19h2m5ScL8yIAcnUJrA66Vbz9c0eV5ptnvDg-pKqCs_L1to36/exec";
 
+/* ============ PERFORMANCE UTILS ============ */
+let renderScheduled = false;
+function scheduleRender(){
+  if(renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(()=>{ render(); renderScheduled = false; });
+}
+
+function debounce(fn, delay){
+  let timeout;
+  return function(...args){
+    clearTimeout(timeout);
+    timeout = setTimeout(()=> fn(...args), delay);
+  };
+}
+
 /* ============ DATA ============ */
 const LEVELS = ["Juniors","Secondary","SrSecondary"];
 const LEVEL_LABEL = { Juniors:"Juniors", Secondary:"Secondary (10th)", SrSecondary:"Sr Secondary (12th)" };
@@ -430,7 +446,6 @@ function renderShell(){
   tabNav.innerHTML = tabs.map(([id,label])=>`<button class="tab ${state.tab===id?'active':''}" data-tab="${id}">${label}</button>`).join('');
   tabNav.querySelectorAll('.tab').forEach(b=>b.addEventListener('click', async ()=>{
     state.tab=b.dataset.tab; state.editingId=null;
-    await loadAll();
     render();
   }));
 
@@ -689,9 +704,15 @@ function bindHodOverview(){
     btn.addEventListener('click', async ()=>{
       btn.disabled = true; btn.textContent = 'Refreshing…';
       await loadAll();
+      render();
+    });
+  }
+}
+
 /* ============ FOOTER ============ */
 function renderFooter(){
   const footer = $('#app-footer');
+  if(!footer) return;
   const sheetsLink = state.role === 'hod' 
     ? `<a href="https://docs.google.com/spreadsheets/d/1VoxMAQe_gqoCYoFzHZbK93Iktg3_X4m3a1l8NrthzCw/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer">
         📊 View Data Sheet
@@ -703,11 +724,6 @@ function renderFooter(){
       ${sheetsLink}
     </footer>
   `;
-}
-
-render();
-    });
-  }
 }
 
 function hodBrowse(){
@@ -752,8 +768,9 @@ function hodBrowse(){
 }
 
 function bindHodBrowse(){
-  $('#filt-teacher').addEventListener('change', e=>{ state.filters.teacher=e.target.value; render(); });
-  $('#filt-level').addEventListener('change', e=>{ state.filters.level=e.target.value; render(); });
+  const debouncedRender = debounce(render, 100);
+  $('#filt-teacher').addEventListener('change', e=>{ state.filters.teacher=e.target.value; debouncedRender(); });
+  $('#filt-level').addEventListener('change', e=>{ state.filters.level=e.target.value; debouncedRender(); });
 }
 
 /* ============ HOD SETTINGS ============ */
